@@ -1,0 +1,34 @@
+name: 유튜브 게시
+on:
+  push:
+    branches: ['post/**']
+  workflow_dispatch:
+    inputs:
+      branch: {description: 'post/... 브랜치', required: true}
+permissions:
+  contents: write
+concurrency: {group: publish, cancel-in-progress: false}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ inputs.branch || github.ref_name }}", fetch-depth: 0}
+      - name: 업로드
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          BRANCH: ${{ inputs.branch || github.ref_name }}
+        run: python3 scripts/upload.py "${BRANCH#post/}"
+      - name: 결과 기록
+        if: always()
+        env: {BRANCH: "${{ inputs.branch || github.ref_name }}"}
+        run: |
+          ID="${BRANCH#post/}"
+          [ -f "result.json" ] || exit 0
+          git config user.name golden-dabang; git config user.email golden-dabang@users.noreply.github.com
+          cp result.json /tmp/r.json
+          git fetch origin main && git checkout -B main origin/main
+          mkdir -p posts/published && cp /tmp/r.json "posts/published/$ID.json"
+          git add posts/published && git commit -m "게시 기록: $ID" && git push origin main
