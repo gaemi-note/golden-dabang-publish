@@ -11,6 +11,8 @@ try:
                         "description": open(f"{d}/yt_desc.txt").read().strip()[:5000],
                         "categoryId": meta.get("category", "26"), "defaultLanguage": "ko"},
             "status": {"privacyStatus": meta.get("yt_privacy", "private"), "selfDeclaredMadeForKids": False}}
+    if meta.get("publish_at"):  # 예약 공개: 비공개로 올려 두면 유튜브가 그 시각에 공개한다
+        body["status"].update(privacyStatus="private", publishAt=meta["publish_at"])
     vid = open(f"{d}/video.mp4", "rb").read()
     r = urllib.request.Request("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
         data=json.dumps(body).encode(), method="POST", headers={"Authorization": f"Bearer {tok}",
@@ -19,7 +21,7 @@ try:
     up = json.load(urllib.request.urlopen(urllib.request.Request(loc, data=vid, method="PUT", headers={"Content-Type": "video/mp4"})))
     long = meta.get("format") == "long"
     url = f"https://youtube.com/watch?v={up['id']}" if long else f"https://youtube.com/shorts/{up['id']}"
-    res.update(youtube={"id": up["id"], "url": url, "privacy": up["status"]["privacyStatus"]})
+    res.update(youtube={"id": up["id"], "url": url, "privacy": up["status"]["privacyStatus"], **({"publish_at": up["status"].get("publishAt")} if meta.get("publish_at") else {})})
     th = f"{d}/thumbnail.png"
     if os.path.exists(th):  # 썸네일(롱폼): 실패해도 업로드는 성공으로 둔다
         try:
